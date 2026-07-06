@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>КЛЁВ — рыбалка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{ --water1:#2E7D9A; --water2:#7FD1D6; --sand:#E8C88A; --coral:#FF8A5B; --ink:#12303a; --card:#0e2731cc; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; overflow:hidden; font-family:"Nunito",-apple-system,Segoe UI,Roboto,sans-serif; color:#eaf6f8; }
+  #app{ position:relative; height:100vh; background:linear-gradient(#bfe9ef 0%,#8fd6dd 32%,var(--water2) 46%,var(--water1) 100%); overflow:hidden; user-select:none; }
+  .sun{ position:absolute; top:6%; right:12%; width:70px; height:70px; border-radius:50%; background:radial-gradient(circle,#fff6d6,#ffd980); box-shadow:0 0 60px #ffe4a0; }
+  .wave{ position:absolute; left:-10%; width:120%; height:40px; opacity:.25; background:radial-gradient(ellipse at center, #fff 0 40%, transparent 41%); background-size:60px 40px; animation:drift 6s linear infinite; }
+  @keyframes drift{ to{ transform:translateX(60px); } }
+  .hud{ position:absolute; top:0; left:0; right:0; display:flex; gap:8px; padding:10px 12px; justify-content:space-between; z-index:5; }
+  .pill{ background:var(--card); backdrop-filter:blur(6px); border-radius:14px; padding:7px 12px; font-weight:800; font-size:14px; display:flex; gap:6px; align-items:center; box-shadow:0 4px 14px #0003; }
+  .pill small{ opacity:.7; font-weight:700; }
+  .scene{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; }
+  .bobber{ position:absolute; top:48%; font-size:34px; transition:top .3s; filter:drop-shadow(0 4px 3px #0004); }
+  .bobber.bite{ animation:nibble .18s infinite; }
+  @keyframes nibble{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(7px)} }
+  .shadow{ position:absolute; top:62%; font-size:30px; opacity:.35; filter:blur(1px) grayscale(1); }
+  .status{ position:absolute; top:16%; width:100%; text-align:center; font-weight:800; font-size:18px; text-shadow:0 2px 6px #0005; padding:0 20px; }
+  .center{ position:absolute; bottom:150px; width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; z-index:6; }
+  .bigbtn{ border:0; border-radius:20px; padding:16px 30px; font-size:19px; font-weight:900; color:#fff; background:var(--coral); box-shadow:0 8px 0 #d1613a, 0 12px 22px #0004; transition:transform .05s, box-shadow .05s; }
+  .bigbtn:active{ transform:translateY(4px); box-shadow:0 4px 0 #d1613a, 0 6px 12px #0004; }
+  .bigbtn.hook{ background:#ffd34e; color:#5a3d00; box-shadow:0 8px 0 #c9a020,0 12px 22px #0004; }
+  .bigbtn:disabled{ opacity:.4; box-shadow:none; }
+  /* meters */
+  .meter{ width:min(84vw,360px); height:22px; border-radius:12px; background:#0c222b; overflow:hidden; position:relative; box-shadow:inset 0 2px 6px #0006; }
+  .meter>i{ position:absolute; top:0; bottom:0; left:0; display:block; }
+  #powerFill{ background:linear-gradient(90deg,#7CFC9E,#ffd34e,#ff6b6b); width:0%; }
+  #powerSweet{ position:absolute; top:0; bottom:0; left:78%; width:16%; background:#ffffff55; border-left:2px solid #fff; border-right:2px solid #fff; }
+  .tensionWrap{ width:min(84vw,360px); }
+  #tensionSafe{ position:absolute; top:0; bottom:0; left:36%; width:34%; background:#7CFC9E44; border-left:2px solid #7CFC9E; border-right:2px solid #7CFC9E; }
+  #tensionMark{ position:absolute; top:-4px; width:5px; height:30px; border-radius:3px; background:#fff; box-shadow:0 0 8px #fff; left:50%; }
+  #reelProg{ height:8px; border-radius:6px; background:#0c222b; margin-top:8px; overflow:hidden; }
+  #reelProg>i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#7FD1D6,#7CFC9E); }
+  .catch{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:#001318cc; z-index:9; }
+  .catch .card{ background:#0e2731; border-radius:22px; padding:22px 26px; text-align:center; width:min(84vw,340px); box-shadow:0 20px 50px #000a; animation:pop .3s; }
+  @keyframes pop{ from{transform:scale(.7);opacity:0} to{transform:scale(1);opacity:1} }
+  .fishBig{ font-size:74px; filter:drop-shadow(0 6px 10px #0006); }
+  .rar{ display:inline-block; padding:3px 12px; border-radius:20px; font-weight:900; font-size:12px; letter-spacing:.5px; margin:8px 0; }
+  .tabbar{ position:absolute; bottom:0; left:0; right:0; display:flex; background:#0b232c; z-index:7; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .tab{ flex:1; text-align:center; padding:9px 0; border-radius:12px; font-weight:800; font-size:13px; opacity:.7; }
+  .tab.on{ opacity:1; background:#14323d; }
+  .sheet{ position:absolute; left:0; right:0; bottom:56px; top:64px; background:#0d2630; border-radius:22px 22px 0 0; z-index:8; display:none; flex-direction:column; box-shadow:0 -10px 40px #0007; }
+  .sheet h2{ margin:0; padding:16px 18px 8px; font-size:18px; }
+  .sheet .body{ overflow:auto; padding:6px 14px 20px; }
+  .grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .cell{ background:#0f2c37; border-radius:14px; padding:8px 4px; text-align:center; font-size:11px; }
+  .cell .e{ font-size:26px; }
+  .cell.lock{ opacity:.35; }
+  .shopItem{ display:flex; align-items:center; gap:12px; background:#0f2c37; border-radius:14px; padding:12px; margin-bottom:10px; }
+  .shopItem .buy{ margin-left:auto; background:var(--coral); border:0; color:#fff; font-weight:900; padding:9px 14px; border-radius:12px; }
+  .shopItem .buy:disabled{ opacity:.4; }
+  .close{ position:absolute; top:12px; right:16px; font-size:22px; opacity:.7; }
+  .toast{ position:absolute; bottom:120px; left:50%; transform:translateX(-50%); background:#0e2731; padding:10px 16px; border-radius:14px; font-weight:800; z-index:10; opacity:0; transition:opacity .3s; }
+  .toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="sun"></div>
+  <div class="wave" style="top:44%"></div>
+  <div class="wave" style="top:58%; animation-duration:8s"></div>
+  <div class="wave" style="top:72%; animation-duration:5s"></div>
+
+  <div class="hud">
+    <div class="pill">🪙 <span id="coins">0</span></div>
+    <div class="pill"><small>Ур.</small> <span id="lvl">1</span></div>
+    <div class="pill">🎣 <span id="rod">Бамбук</span></div>
+  </div>
+
+  <div class="scene">
+    <div class="status" id="status">Нажми «Заброс», чтобы начать</div>
+    <div class="shadow" id="shadow" style="display:none">🐟</div>
+    <div class="bobber" id="bobber" style="display:none">🎣</div>
+  </div>
+
+  <div class="center" id="center">
+    <div class="meter" id="powerBox" style="display:none"><i id="powerFill"></i><span id="powerSweet"></span></div>
+    <div class="tensionWrap" id="tensionBox" style="display:none">
+      <div class="meter"><span id="tensionSafe"></span><span id="tensionMark"></span></div>
+      <div id="reelProg"><i></i></div>
+    </div>
+    <button class="bigbtn" id="action">🎣 Заброс</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="catch" id="catchScreen">
+    <div class="card">
+      <div class="fishBig" id="cFish">🐟</div>
+      <div class="rar" id="cRar">ОБЫЧНАЯ</div>
+      <div style="font-size:20px;font-weight:900" id="cName">Рыба</div>
+      <div style="opacity:.85;margin:6px 0 2px" id="cKg">1.0 кг</div>
+      <div style="font-weight:900;color:#ffd34e" id="cCoins">+10 🪙</div>
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button class="bigbtn" style="flex:1;padding:13px" id="cShare">Похвастаться</button>
+        <button class="bigbtn" style="flex:1;padding:13px;background:#2f6d7a;box-shadow:0 8px 0 #23505a,0 12px 22px #0004" id="cNext">Дальше</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" id="dexSheet"><span class="close" data-close>✕</span><h2>📖 Коллекция</h2><div class="body"><div class="grid" id="dexGrid"></div></div></div>
+  <div class="sheet" id="shopSheet"><span class="close" data-close>✕</span><h2>🛒 Магазин снастей</h2><div class="body" id="shopBody"></div></div>
+
+  <div class="tabbar">
+    <div class="tab on" data-tab="play">🎣 Ловля</div>
+    <div class="tab" data-tab="dex">📖 Декс</div>
+    <div class="tab" data-tab="shop">🛒 Магазин</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ── Telegram WebApp (деградирует в обычном браузере) ──
+const TG = window.Telegram && window.Telegram.WebApp;
+try{ if(TG){ TG.ready(); TG.expand(); } }catch(e){}
+function haptic(kind){ try{
+  if(!TG) return;
+  if(kind==='success') TG.HapticFeedback.notificationOccurred('success');
+  else TG.HapticFeedback.impactOccurred(kind); // 'light'|'medium'|'heavy'
+}catch(e){} }
+
+// ── Данные ──
+const RAR = ['common','uncommon','rare','epic','legendary','mythic'];
+const RAR_RU = {common:'ОБЫЧНАЯ',uncommon:'НЕОБЫЧНАЯ',rare:'РЕДКАЯ',epic:'ЭПИЧЕСКАЯ',legendary:'ЛЕГЕНДАРНАЯ',mythic:'МИФИЧЕСКАЯ'};
+const RAR_COLOR = {common:'#8aa2ab',uncommon:'#57c98a',rare:'#4aa3ff',epic:'#b06bff',legendary:'#ffb347',mythic:'#ff5da2'};
+const BASE_W = [60,25,10,3.5,1.2,0.3];
+const FISH = [
+  {id:'peskar',name:'Пескарь',e:'🐟',r:'common',min:.1,max:.4,cpk:6},
+  {id:'karas',name:'Карась',e:'🐟',r:'common',min:.2,max:1.2,cpk:8},
+  {id:'plotva',name:'Плотва',e:'🐟',r:'common',min:.1,max:.8,cpk:7},
+  {id:'okun',name:'Окунь',e:'🐠',r:'uncommon',min:.3,max:2,cpk:14},
+  {id:'lesch',name:'Лещ',e:'🐟',r:'uncommon',min:.8,max:4,cpk:16},
+  {id:'schuka',name:'Щука',e:'🐊',r:'rare',min:2,max:10,cpk:28},
+  {id:'sudak',name:'Судак',e:'🐡',r:'rare',min:1.5,max:8,cpk:30},
+  {id:'karp',name:'Карп',e:'🐡',r:'rare',min:3,max:15,cpk:26},
+  {id:'som',name:'Сом',e:'🐋',r:'epic',min:10,max:45,cpk:55},
+  {id:'forel',name:'Форель',e:'🐠',r:'epic',min:2,max:9,cpk:60},
+  {id:'osetr',name:'Осётр',e:'🐟',r:'legendary',min:15,max:60,cpk:120},
+  {id:'taimen',name:'Таймень',e:'🐋',r:'legendary',min:12,max:50,cpk:130},
+  {id:'zolot',name:'Золотая рыбка',e:'✨',r:'mythic',min:.3,max:1,cpk:900},
+];
+const RODS = [
+  {name:'Бамбук',       hookMs:700,  rareMult:1.0, maxKg:5,   cost:0},
+  {name:'Стеклопластик',hookMs:820,  rareMult:1.28,maxKg:12,  cost:180},
+  {name:'Углеволокно',  hookMs:960,  rareMult:1.6, maxKg:30,  cost:750},
+  {name:'Титан',        hookMs:1120, rareMult:2.1, maxKg:80,  cost:3000},
+];
+
+// ── Хранилище (localStorage с фолбэком в память — работает и в песочнице) ──
+const store = {
+  get(){ try{ return JSON.parse(localStorage.getItem('klyov')||'null'); }catch(e){ return null; } },
+  set(s){ try{ localStorage.setItem('klyov', JSON.stringify(s)); }catch(e){} }
+};
+let S = store.get() || { coins:0, xp:0, level:1, rodTier:0, dex:{} };
+function save(){ store.set(S); }
+
+// ── UI helpers ──
+const $ = s => document.querySelector(s);
+function refreshHUD(){ $('#coins').textContent=S.coins; $('#lvl').textContent=S.level; $('#rod').textContent=RODS[S.rodTier].name; }
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),1400); }
+function xpNeed(){ return S.level*100; }
+function addXP(n){ S.xp+=n; while(S.xp>=xpNeed()){ S.xp-=xpNeed(); S.level++; toast('🎉 Уровень '+S.level+'!'); haptic('success'); } }
+
+// ── Игровой цикл ──
+let phase='idle';        // idle|power|wait|bite|reel
+let raf=null, pending=null;
+const bobber=$('#bobber'), shadow=$('#shadow'), status=$('#status'), action=$('#action');
+
+function setStatus(t){ status.textContent=t; }
+function resetScene(){ bobber.style.display='none'; bobber.classList.remove('bite'); shadow.style.display='none'; $('#powerBox').style.display='none'; $('#tensionBox').style.display='none'; }
+
+// 1) Заброс — полоса силы
+let power=0, powerDir=1, powerRaf=null, castQuality=1;
+function startPower(){
+  phase='power'; resetScene(); setStatus('Тапни в белую зону — точнее заброс = выше шанс редкой рыбы');
+  $('#powerBox').style.display='block'; action.textContent='🎯 Заброс!'; action.className='bigbtn';
+  power=0; powerDir=1;
+  const fill=$('#powerFill');
+  function loop(){ power+=powerDir*2.2; if(power>=100){power=100;powerDir=-1;} if(power<=0){power=0;powerDir=1;} fill.style.width=power+'%'; powerRaf=requestAnimationFrame(loop); }
+  loop();
+}
+function lockPower(){
+  cancelAnimationFrame(powerRaf); haptic('light');
+  // sweet spot 78–94
+  castQuality = (power>=78 && power<=94) ? 1.3 : (power>=60 ? 1.1 : 1.0);
+  $('#powerBox').style.display='none';
+  goCast();
+}
+function goCast(){
+  phase='wait'; setStatus('Заброшено. Ждём поклёвку…'); action.textContent='…'; action.disabled=true;
+  bobber.style.display='block'; bobber.style.top='48%';
+  const delay=1000+Math.random()*2200;
+  pending=setTimeout(onBite, delay);
+}
+
+// 2) Поклёвка + подсечка
+let hookTimer=null, hookDeadline=0;
+function onBite(){
+  phase='bite'; haptic('medium');
+  bobber.classList.add('bite'); bobber.style.top='51%';
+  // тень-намёк на редкость
+  const preview = rollFish(rareBonus());
+  shadow.textContent=preview.e; shadow.style.display='block';
+  setStatus('🐟 Клюёт! ПОДСЕКАЙ!'); action.disabled=false; action.textContent='⚡ Подсечь!'; action.className='bigbtn hook';
+  const win=RODS[S.rodTier].hookMs;
+  hookDeadline=performance.now()+win;
+  hookTimer=setTimeout(()=>{ // проморгал
+    phase='wait'; escape('Сорвалась — не успел подсечь');
+  }, win);
+  pending=preview; // используем ту же рыбу как кандидата
+}
+function hook(){
+  clearTimeout(hookTimer); bobber.classList.remove('bite');
+  const left=hookDeadline-performance.now();
+  const win=RODS[S.rodTier].hookMs;
+  const hookQuality = left>win*0.45 ? 1.2 : 1.0; // ранняя чёткая подсечка — бонус
+  haptic('light');
+  startReel(pending, hookQuality);
+}
+
+// 3) Вываживание — tug-of-war
+let tension=50, prog=0, holding=false, reelRaf=null, reelFish=null, edgeTime=0, reelStart=0;
+function startReel(fish, hookQuality){
+  // проверка снасти по весу
+  let kg = +(fish.min + Math.random()*(fish.max-fish.min)).toFixed(1);
+  if(kg > RODS[S.rodTier].maxKg){ escape('💥 Леска не выдержала «'+fish.name+'» ('+kg+' кг) — нужна удочка крепче'); return; }
+  reelFish={...fish, kg, hookQuality};
+  phase='reel'; setStatus('Держи метку в зелёной зоне! Удерживай «Тянуть»');
+  $('#tensionBox').style.display='block'; shadow.style.display='none';
+  action.textContent='🎣 Тянуть'; action.className='bigbtn'; action.disabled=false;
+  tension=50; prog=0; edgeTime=0; holding=false; reelStart=performance.now();
+  const strength = 0.5 + RAR.indexOf(fish.r)*0.28 + kg/RODS[S.rodTier].maxKg*0.5;
+  let last=performance.now();
+  function loop(now){
+    const dt=Math.min(0.05,(now-last)/1000); last=now;
+    // силы: рыба тянет вниз + рывки; игрок тянет вверх
+    let pull = strength*22*dt*(0.8+Math.random()*0.6);
+    tension -= pull;
+    if(holding) tension += 34*dt;
+    tension = Math.max(0,Math.min(100,tension));
+    // прогресс: в зелёной зоне 36–70
+    if(tension>=36 && tension<=70){ prog += 26*dt; edgeTime=0; }
+    else { prog -= 6*dt; edgeTime+=dt; }
+    prog=Math.max(0,Math.min(100,prog));
+    $('#tensionMark').style.left=tension+'%';
+    $('#reelProg>i').style.width=prog+'%';
+    // проигрыш: край держится долго, или таймаут
+    if((tension<=1 || tension>=99) && edgeTime>0.5){ endReel(false,'Ушла — леска на пределе'); return; }
+    if(now-reelStart>12000){ endReel(false,'Сорвалась — слишком долго'); return; }
+    if(prog>=100){ endReel(true); return; }
+    reelRaf=requestAnimationFrame(loop);
+  }
+  reelRaf=requestAnimationFrame(loop);
+}
+function endReel(win, msg){
+  cancelAnimationFrame(reelRaf); action.disabled=true; $('#tensionBox').style.display='none';
+  if(win) landFish(reelFish); else escape(msg||'Сорвалась');
+}
+
+function escape(msg){
+  phase='idle'; resetScene(); haptic('heavy');
+  setStatus(msg); action.textContent='🎣 Заброс'; action.className='bigbtn'; action.disabled=false;
+}
+
+// ── Рулетка редкости ──
+function rareBonus(){ return RODS[S.rodTier].rareMult * castQuality; }
+function rollFish(bonus){
+  const w = BASE_W.map((b,i)=> b*Math.pow(bonus, i*0.9));
+  const tot=w.reduce((a,b)=>a+b,0); let r=Math.random()*tot, i=0;
+  for(; i<w.length; i++){ if((r-=w[i])<=0) break; }
+  const rarity=RAR[Math.min(i,5)];
+  const pool=FISH.filter(f=>f.r===rarity);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+// ── Улов ──
+function landFish(f){
+  const q = f.hookQuality||1;
+  const coins = Math.max(1, Math.round(f.kg*f.cpk*q));
+  S.coins += coins; addXP(Math.round(coins*0.6));
+  const d=S.dex[f.id]||{n:0,best:0}; d.n++; d.best=Math.max(d.best,f.kg); S.dex[f.id]=d;
+  save(); refreshHUD();
+  // экран улова
+  $('#cFish').textContent=f.e; $('#cName').textContent=f.name; $('#cKg').textContent=f.kg+' кг';
+  $('#cCoins').textContent='+'+coins+' 🪙'; const rr=$('#cRar'); rr.textContent=RAR_RU[f.r]; rr.style.background=RAR_COLOR[f.r]; rr.style.color=(f.r==='common'?'#12303a':'#fff');
+  $('#catchScreen').style.display='flex';
+  haptic(RAR.indexOf(f.r)>=3 ? 'success' : 'medium');
+  phase='idle';
+}
+function closeCatch(){ $('#catchScreen').style.display='none'; resetScene(); setStatus('Готов к следующему забросу'); action.textContent='🎣 Заброс'; action.className='bigbtn'; action.disabled=false; }
+
+// ── Главная кнопка (одна на все фазы) ──
+action.addEventListener('click', ()=>{
+  if(phase==='idle') startPower();
+  else if(phase==='power') lockPower();
+  else if(phase==='bite') hook();
+});
+// удержание для вываживания
+function holdOn(e){ if(phase==='reel'){ holding=true; e.preventDefault(); } }
+function holdOff(){ holding=false; }
+action.addEventListener('pointerdown', holdOn);
+action.addEventListener('pointerup', holdOff);
+action.addEventListener('pointerleave', holdOff);
+
+$('#cNext').addEventListener('click', closeCatch);
+$('#cShare').addEventListener('click', ()=>{
+  const f=reelFish; const txt=`Я поймал: ${f.name} ${f.e} на ${f.kg} кг в КЛЁВ! Лови и ты 🎣`;
+  try{ if(TG){ TG.switchInlineQuery ? TG.switchInlineQuery(txt,['users']) : (TG.showPopup&&TG.showPopup({message:txt})); } }catch(e){}
+  toast('Похвастался! 🎣'); closeCatch();
+});
+
+// ── Табы / шиты ──
+document.querySelectorAll('.tab').forEach(t=> t.addEventListener('click', ()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on')); t.classList.add('on');
+  const k=t.dataset.tab;
+  $('#dexSheet').style.display = k==='dex'?'flex':'none';
+  $('#shopSheet').style.display= k==='shop'?'flex':'none';
+  if(k==='dex') renderDex(); if(k==='shop') renderShop();
+}));
+document.querySelectorAll('[data-close]').forEach(c=> c.addEventListener('click', ()=>{
+  c.closest('.sheet').style.display='none';
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  document.querySelector('.tab[data-tab="play"]').classList.add('on');
+}));
+
+function renderDex(){
+  const g=$('#dexGrid'); g.innerHTML='';
+  FISH.forEach(f=>{ const d=S.dex[f.id]; const cell=document.createElement('div');
+    cell.className='cell'+(d?'':' lock');
+    cell.innerHTML = d
+      ? `<div class="e">${f.e}</div><div style="color:${RAR_COLOR[f.r]};font-weight:900">${f.name}</div><div style="opacity:.7">×${d.n} · ${d.best}кг</div>`
+      : `<div class="e">❓</div><div style="opacity:.6">?????</div>`;
+    g.appendChild(cell);
+  });
+  const have=Object.keys(S.dex).length;
+  $('#dexSheet h2').textContent=`📖 Коллекция ${have}/${FISH.length}`;
+}
+function renderShop(){
+  const b=$('#shopBody'); b.innerHTML='';
+  const next=RODS[S.rodTier+1];
+  if(next){
+    const row=document.createElement('div'); row.className='shopItem';
+    row.innerHTML=`<div style="font-size:30px">🎣</div><div><div style="font-weight:900">${next.name}</div>
+      <div style="opacity:.75;font-size:12px">окно подсечки ${next.hookMs}мс · редкость ×${next.rareMult} · до ${next.maxKg}кг</div></div>`;
+    const buy=document.createElement('button'); buy.className='buy'; buy.textContent=next.cost+' 🪙';
+    buy.disabled=S.coins<next.cost;
+    buy.onclick=()=>{ if(S.coins>=next.cost){ S.coins-=next.cost; S.rodTier++; save(); refreshHUD(); toast('🎣 '+RODS[S.rodTier].name+'!'); haptic('success'); renderShop(); } };
+    row.appendChild(buy); b.appendChild(row);
+  } else {
+    b.innerHTML='<div style="text-align:center;opacity:.7;padding:30px">Топовая снасть уже у тебя 🏆<br>Дальше — новые локации (в след. итерации).</div>';
+  }
+  const info=document.createElement('div'); info.style.cssText='opacity:.6;font-size:12px;text-align:center;margin-top:8px';
+  info.textContent='Монеты копятся с улова. Ценные рыбы — крепче снасть.';
+  b.appendChild(info);
+}
+
+refreshHUD();
+setStatus('Нажми «Заброс», чтобы начать');
+</script>
+</body>
+</html>
